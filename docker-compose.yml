@@ -1,58 +1,225 @@
-
 services:
-  mongo:
+  mongo-users:
     image: mongo:8
     restart: unless-stopped
     volumes:
-      - mongodb_data:/data/db
+      - mongo_users_data:/data/db
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 15s
+      retries: 15
+      start_period: 20s
+
+  mongo-catalog:
+    image: mongo:8
+    restart: unless-stopped
+    volumes:
+      - mongo_catalog_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  mongo-orders:
+    image: mongo:8
+    restart: unless-stopped
+    volumes:
+      - mongo_orders_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  mongo-payments:
+    image: mongo:8
+    restart: unless-stopped
+    volumes:
+      - mongo_payments_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  mongo-search:
+    image: mongo:8
+    restart: unless-stopped
+    volumes:
+      - mongo_search_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  mongo-recommendations:
+    image: mongo:8
+    restart: unless-stopped
+    volumes:
+      - mongo_recommendations_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
 
   user-services:
-    build:
-      context: ./services/user-services
-      dockerfile: Dockerfile
+    build: ./services/user-services
     restart: unless-stopped
     ports:
       - "127.0.0.1:3010:3000"
     environment:
       PORT: "3000"
-      MONGODB_URI: mongodb://mongo:27017/univalle_shop
+      MONGODB_URI: "mongodb://mongo-users:27017/univalleshop_users"
     depends_on:
-      mongo:
+      mongo-users:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
 
   catalog-service:
-    build:
-      context: ./services/catalog-service
-      dockerfile: Dockerfile
+    build: ./services/catalog-service
     restart: unless-stopped
     ports:
       - "127.0.0.1:3001:3001"
     environment:
       PORT: "3001"
-      MONGO_URI: mongodb://mongo:27017/univalleshop_catalog
+      MONGO_URI: "mongodb://mongo-catalog:27017/univalleshop_catalog"
     depends_on:
-      mongo:
+      mongo-catalog:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
 
   order-service:
-    build:
-      context: ./services/order-service
-      dockerfile: Dockerfile
+    build: ./services/order-service
     restart: unless-stopped
     ports:
       - "127.0.0.1:3002:3002"
     environment:
       PORT: "3002"
-      MONGO_URI: mongodb://mongo:27017/univalleshop_orders
+      MONGO_URI: "mongodb://mongo-orders:27017/univalleshop_orders"
+      CATALOG_URL: "http://catalog-service:3001"
     depends_on:
-      mongo:
+      mongo-orders:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+
+  payments-service:
+    build: ./services/payments-service
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3003:3003"
+    environment:
+      PORT: "3003"
+      MONGO_URI: "mongodb://mongo-payments:27017/univalleshop_payments"
+      ORDERS_URL: "http://order-service:3002"
+    depends_on:
+      mongo-payments:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+
+  search-service:
+    build: ./services/search-service
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3004:3004"
+    environment:
+      PORT: "3004"
+      MONGO_URI: "mongodb://mongo-search:27017/univalleshop_search"
+      CATALOG_URL: "http://catalog-service:3001"
+    depends_on:
+      mongo-search:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+
+  recommendations-service:
+    build: ./services/recommendations-service
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3005:3005"
+    environment:
+      PORT: "3005"
+      MONGO_URI: "mongodb://mongo-recommendations:27017/univalleshop_recommendations"
+      CATALOG_URL: "http://catalog-service:3001"
+    depends_on:
+      mongo-recommendations:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3005/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+
+  api-gateway:
+    build: ./services/api-gateway
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      PORT: "3000"
+      USERS_URL: "http://user-services:3000"
+      CATALOG_URL: "http://catalog-service:3001"
+      ORDERS_URL: "http://order-service:3002"
+      PAYMENTS_URL: "http://payments-service:3003"
+      SEARCH_URL: "http://search-service:3004"
+      RECOMMENDATIONS_URL: "http://recommendations-service:3005"
+    depends_on:
+      user-services:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+      payments-service:
+        condition: service_healthy
+      search-service:
+        condition: service_healthy
+      recommendations-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
 
 volumes:
-  mongodb_data:
+  mongo_users_data:
+  mongo_catalog_data:
+  mongo_orders_data:
+  mongo_payments_data:
+  mongo_search_data:
+  mongo_recommendations_data:

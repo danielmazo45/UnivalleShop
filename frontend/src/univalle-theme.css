@@ -1,0 +1,113 @@
+/* UNIVALLESHOP — Tema rojo, blanco y grafito.
+   Solo presentación: no modifica rutas, React ni llamadas a las API.
+   Se importa DESPUÉS de styles.css desde main.jsx. */
+:root {
+  --uv-red: #e30613;
+  --uv-deep: #b70513;
+  --uv-ink: #18191d;
+  --uv-muted: #666a70;
+  --uv-paper: #f8f8f7;
+  --uv-pale: #fff0f1;
+  color: var(--uv-ink);
+  background: var(--uv-paper);
+}
+body { background: var(--uv-paper); }
+/* Identidad: barra de inicio y navegación */
+.announcement { background:#101114; color:#fff; }
+.announcement-dot { background:var(--uv-red); box-shadow:0 0 0 4px #e3061326; }
+.announcement-right { color:#e8e8e8; }
+.header { border-bottom:1px solid #e7e7e7; box-shadow:0 3px 16px #17171706; }
+.brand { color:var(--uv-ink); }
+.brand-mark { background:var(--uv-red); border-radius:5px; }
+.brand-accent { color:var(--uv-red); }
+.brand small { color:#646464; }
+.nav>button { color:#757575; }
+.nav>button.active, .user-button, .icon-button { color:var(--uv-ink); }
+.nav>button.active:after { background:var(--uv-red); height:3px; }
+.admin-chip { background:#ffe8e9; color:var(--uv-deep); }
+.cart-button { background:#fff0f1; color:var(--uv-red); }
+.cart-button b { background:var(--uv-ink); }
+/* Hero propio: composición editorial, líneas diagonales y cuaderno rojo */
+.hero { background:linear-gradient(119deg,#fff 0%,#fff 50%,#f5f3f2 50.1%,#faf9f8 100%); border-bottom:1px solid #ececec; }
+.hero-layout { min-height:520px; }
+.hero-copy { border-left:5px solid var(--uv-red); padding-left:30px; margin-left:-35px; }
+.eyebrow, .eyebrow.dark { color:var(--uv-deep); }
+.eyebrow .line { background:var(--uv-red); }
+.hero h1,.admin-intro h1 { color:#151619; }
+.hero h1 em { color:var(--uv-red); font-weight:800; }
+.hero-copy>p { color:#5b5d60; }
+.primary-button { background:var(--uv-red); border-radius:4px; box-shadow:0 6px 16px #e3061319; }
+.primary-button:hover { background:var(--uv-deep); }
+.hero-foot { color:#676a6d; }
+.hero-foot svg { color:var(--uv-red); }
+.c1 { background:#fbe9eb; border-radius:12px; transform:rotate(-13deg); }
+.c2 { border-color:#f1bec2; border-radius:12px; transform:rotate(13deg); }
+.hero-main-shape { filter:drop-shadow(16px 24px 22px #5b13132c); }
+.book-back { background:#c7b5a9; }
+.book-front { background:linear-gradient(135deg,#e30613,#a90816); border-right-color:#fbe4e5; }
+.book-symbol span { color:#fff; }
+.book-caption { color:#ffe5e6; }
+.cup { background:#fff; border-color:#e9e3df; box-shadow:5px 8px 12px #2b1c1c20; }
+.float-tag { color:var(--uv-deep); border-left:3px solid var(--uv-red); }
+.hero-serial { color:#9b787a; }
+/* Catálogo, productos y otros controles */
+.perks { border-bottom-color:#e9e9e9; }
+.perks>div { border-right-color:#eee; }
+.perks svg { color:var(--uv-red); }
+.perks strong,.section-heading h2,.product-info h3 { color:var(--uv-ink); }
+.perks small,.section-heading p,.product-desc { color:#777; }
+.accent-dot { color:var(--uv-red); }
+.refresh-button,.secondary-button { color:var(--uv-deep); border-color:#ead6d7; }
+.refresh-button:hover,.secondary-button:hover { background:#fff1f2; }
+.search-box { color:#9b565b; border-color:#e4dddd; }
+.search-box input { color:var(--uv-ink); }
+.category-list { color:#6f6f6f; }
+.category-list button { color:#666; }
+.category-list button.selected { background:var(--uv-ink); color:#fff; }
+.product-card { border-color:#e8e8e8; border-radius:4px; }
+.product-card:hover { box-shadow:0 18px 35px #19191912; }
+.product-badge { color:var(--uv-deep); }
+.product-cat { color:var(--uv-red); }
+.product-bottom strong { color:var(--uv-ink); }
+.product-bottom button { background:#ffe8e9; color:var(--uv-red); }
+.product-bottom button:hover { background:var(--uv-red); color:#fff; }
+.empty-products { border-color:#efc8cb; }
+.empty-symbol { background:#fff0f1; color:var(--uv-red); }
+.empty-products h3,.empty-orders h3,.empty-cart h3 { color:var(--uv-ink); }
+.skeleton-card div,.skeleton-card span,.skeleton-card small { background:#f3eeee; }
+/* Pie de promoción: oscuro y rojo, distinto de la portada del compañero */
+.bottom-banner { background:linear-gradient(115deg,#18191d 0%,#292327 75%,#4e0e16 100%); }
+.banner-inner .eyebrow { color:#ff9fa5; }
+.banner-inner p { color:#d5c9cb; }
+.banner-mark { color:#5c3038; }
+.banner-mark span { color:#ff4957; }
+.footer { border-color:#ebebeb; }
+.footer-inner { color:#757575; }
+.footer-brand { color:var(--uv-ink); }
+/* Administración, formularios, login y estados */
+.admin-intro p,.panel-title p { color:#767676; }
+.stat,.admin-panel,.success-card { border-color:#e7e7e7; }
+.stat,.panel-title { color:var(--uv-red); }
+.stat b,.panel-title h2,.order-item b,.order-item>strong { color:var(--uv-ink); }
+.form label { color:#3c3c3e; }
+.form input,.form textarea { color:var(--uv-ink); border-color:#dedede; }
+.form input:focus,.form textarea:focus { border-color:var(--uv-red); box-shadow:0 0 0 3px #e306131c; }
+.order-item { border-bottom-color:#ededed; }
+.empty-orders svg { color:var(--uv-red); }
+.success-symbol { color:var(--uv-red); }
+.success-card h1,.success-details b { color:var(--uv-ink); }
+.success-details { background:#f9f3f3; }
+.overlay { background:#161116ad; }
+.drawer-head h2,.cart-info strong,.cart-item>b,.subtotal,.auth-modal h2,.profile-details b { color:var(--uv-ink); }
+.qty button { color:var(--uv-red); border-color:#ead7d7; }
+.auth-icon { background:#fff0f1; color:var(--uv-red); }
+.profile-details { border-color:#eee; }
+.toast { background:var(--uv-ink); border-bottom:3px solid var(--uv-red); }
+/* Accesibilidad: foco claro al navegar con teclado */
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible { outline:2px solid var(--uv-red); outline-offset:3px; }
+@media(max-width:700px){
+  .hero { background:linear-gradient(170deg,#fff 0%,#fff 48%,#faf3f3 100%); }
+  .hero-copy { margin-left:0; padding-left:18px; border-left-width:3px; }
+  .nav { background:#fff; box-shadow:0 18px 25px #16161612; }
+  .perks>div { border-bottom-color:#ededed; }
+}

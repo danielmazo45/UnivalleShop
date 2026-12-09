@@ -1,8 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
 import { Order } from '../../domain/entities/order.entity';
-import { ORDER_REPOSITORY_PORT, OrderRepositoryPort } from '../../domain/ports/order-repository.port';
-@Injectable()
+import { OrderRepositoryPort } from '../../domain/ports/order-repository.port';
 export class ListOrdersUseCase {
-  constructor(@Inject(ORDER_REPOSITORY_PORT) private readonly repository: OrderRepositoryPort) {}
+  constructor(private readonly repository: OrderRepositoryPort) {}
   execute(): Promise<Order[]> { return this.repository.findAll(); }
 }

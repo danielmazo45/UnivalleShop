@@ -1,13 +1,9 @@
-# Se combina con el docker-compose.yml que ya tienes.
 services:
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
+    build: ./frontend
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:80"
     depends_on:
-      - user-services
-      - catalog-service
-      - order-service
+      api-gateway:
+        condition: service_healthy

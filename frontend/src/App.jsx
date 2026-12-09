@@ -56,7 +56,13 @@ function App() {
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [orderSuccess, setOrderSuccess] = useState(null);
-  
+  const [searchHits, setSearchHits] = useState(null);
+  const [recommended, setRecommended] = useState(null);
+  const [recommendError, setRecommendError] = useState('');
+  const [favoriteCategory, setFavoriteCategory] = useState('');
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentResult, setPaymentResult] = useState(null);
+
   const notify = msg => { setToast(msg); window.setTimeout(() => setToast(''), 4000); };
   const loadProducts = async () => {
     setLoading(true); setError('');
@@ -71,7 +77,54 @@ function App() {
   useEffect(() => { loadProducts(); }, []);
   useEffect(() => { if (view === 'admin') loadOrders(); }, [view]);
   const categories = useMemo(() => ['Todos', ...new Set(products.map(p => p.category).filter(Boolean))], [products]);
-  const visible = useMemo(() => products.filter(p => (category === 'Todos' || p.category === category) && (`${p.name} ${p.description || ''} ${p.category}`.toLowerCase().includes(search.toLowerCase()))), [products, search, category]);
+  // Busca tambien en el microservicio de busqueda, conservando filtro local como respaldo.
+  useEffect(() => {
+    if (!search.trim()) { setSearchHits(null); return; }
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const hits = await api(`/search?q=${encodeURIComponent(search.trim())}`);
+        if (active) setSearchHits(new Set((Array.isArray(hits) ? hits : []).map(getId)));
+      } catch { if (active) setSearchHits(null); }
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [search]);
+  const loadRecommendations = async () => {
+    if (!user?.id) return;
+    setRecommendError('');
+    try {
+      const result = await api(`/recommendations/${encodeURIComponent(user.id)}`);
+      setRecommended(result);
+      setFavoriteCategory(result?.preferredCategory || '');
+    } catch (err) { setRecommendError(err.message); }
+  };
+  useEffect(() => { if (view === 'recommendations' && user?.id) loadRecommendations(); }, [view, user?.id]);
+  const savePreference = async () => {
+    if (!user?.id || !favoriteCategory.trim()) return;
+    try {
+      await api(`/recommendations/${encodeURIComponent(user.id)}/preferences`, {
+        method: 'PUT', body: JSON.stringify({ category: favoriteCategory }),
+      });
+      await loadRecommendations();
+      notify('Preferencia guardada en el servicio de recomendaciones');
+    } catch (err) { setRecommendError(err.message); }
+  };
+  const simulatePayment = async () => {
+    if (!getId(orderSuccess)) return;
+    setPaymentBusy(true);
+    try {
+      const result = await api('/payments', {
+        method: 'POST', body: JSON.stringify({ orderId: getId(orderSuccess) }),
+      });
+      setPaymentResult(result);
+      notify('Pago SIMULADO registrado; no se ha cobrado dinero');
+    } catch (err) { notify(`No se pudo simular el pago: ${err.message}`); }
+    finally { setPaymentBusy(false); }
+  };
+  const visible = useMemo(() => products.filter(p =>
+    (category === 'Todos' || p.category === category) &&
+    (`${p.name} ${p.description || ''} ${p.category}`.toLowerCase().includes(search.toLowerCase())) &&
+    (searchHits === null || searchHits.has(getId(p)))), [products, search, category, searchHits]);
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
   const total = cart.reduce((sum, item) => sum + item.quantity * Number(item.price), 0);
   const addToCart = p => {
@@ -122,7 +175,7 @@ function App() {
     setOrderBusy(true); setOrderError('');
     try {
       const data = await api('/orders', { method: 'POST', body: JSON.stringify({ userId: user.id, items: cart.map(i => ({ productId: String(getId(i)), quantity: i.quantity, unitPrice: Number(i.price) })) }) });
-      setOrderSuccess(data); setCart([]); setCartOpen(false); setView('success'); notify('Pedido de demostración creado');
+      setOrderSuccess(data); setPaymentResult(null); setCart([]); setCartOpen(false); setView('success'); notify('Pedido de demostración creado');
     } catch (e) { setOrderError(e.message); }
     finally { setOrderBusy(false); }
   };
@@ -131,7 +184,7 @@ function App() {
     <div className="announcement"><span className="announcement-dot"/> Proyecto universitario · Versión de demostración <span className="announcement-right">Hecho para la comunidad Univalle <ArrowRight size={13}/></span></div>
     <header className="header"><div className="page-container header-inner">
       <button className="brand" onClick={() => nav('shop')} aria-label="Inicio UnivalleShop"><span className="brand-mark"><ShoppingBag size={23} strokeWidth={2.3}/></span><span>univalle<span className="brand-accent">shop</span><small>TIENDA UNIVERSITARIA</small></span></button>
-      <nav className={`nav ${mobileOpen ? 'mobile-visible' : ''}`}><button className={view === 'shop' ? 'active' : ''} onClick={() => nav('shop')}>Explorar tienda</button><button className={view === 'admin' ? 'active' : ''} onClick={() => nav('admin')}>Administración <span className="admin-chip">Demo</span></button></nav>
+      <nav className={`nav ${mobileOpen ? 'mobile-visible' : ''}`}><button className={view === 'shop' ? 'active' : ''} onClick={() => nav('shop')}>Explorar tienda</button><button className={view === 'admin' ? 'active' : ''} onClick={() => nav('admin')}>Administración <span className="admin-chip">Demo</span></button><button className={view === 'recommendations' ? 'active' : ''} onClick={() => nav('recommendations')}>Recomendaciones</button></nav>
       <div className="header-actions"><button className="icon-button desktop-search" aria-label="Buscar productos" onClick={() => {nav('shop');document.getElementById('search')?.focus();}}><Search size={21}/></button><button className="user-button" onClick={() => setAuthOpen(true)}><UserRound size={19}/><span>{user ? user.name.split(' ')[0] : 'Iniciar sesión'}</span></button><button className="cart-button" onClick={() => setCartOpen(true)} aria-label={`Carrito, ${count} artículos`}><ShoppingCart size={21}/>{count > 0 && <b>{count}</b>}</button><button className="icon-button mobile-menu" aria-label="Abrir menú" onClick={() => setMobileOpen(!mobileOpen)}><Menu size={22}/></button></div>
     </div></header>
     {view === 'shop' && <main>
@@ -147,8 +200,27 @@ function App() {
       </section>
       <section className="bottom-banner"><div className="page-container banner-inner"><div><div className="eyebrow">COMUNIDAD QUE CREA</div><h2>Ideas que nacen<br/>en el campus.</h2><p>UnivalleShop es una demostración académica de una tienda construida con microservicios.</p></div><div className="banner-mark">UV<span>.</span></div></div></section>
     </main>}
-    {view === 'admin' && <main className="admin-page page-container"><div className="admin-intro"><div><div className="eyebrow dark"><span className="line"/> PANEL DE DEMOSTRACIÓN</div><h1>Administración<span className="accent-dot">.</span></h1><p>Registra productos de prueba y consulta pedidos de los microservicios.</p></div><span className="demo-pill"><AlertCircle size={16}/> Sin autenticación de administradores</span></div><div className="stat-grid"><div className="stat"><Package size={24}/><div><b>{products.length}</b><span>Productos en catálogo</span></div></div><div className="stat"><ClipboardList size={24}/><div><b>{orders.length}</b><span>Pedidos registrados</span></div></div><div className="stat"><Store size={24}/><div><b>3</b><span>Microservicios backend</span></div></div></div><div className="admin-grid"><section className="admin-panel"><div className="panel-title"><div><h2>Nuevo producto</h2><p>Se almacenará en el microservicio de catálogo.</p></div><Plus size={23}/></div><form className="form" onSubmit={submitProduct}><label>Nombre del producto<input required minLength={2} placeholder="Ej. Cuaderno universitario" value={productForm.name} onChange={e => setProductForm({...productForm,name:e.target.value})}/></label><label>Descripción<textarea required rows="3" placeholder="Detalles del producto..." value={productForm.description} onChange={e => setProductForm({...productForm,description:e.target.value})}/></label><div className="form-row"><label>Precio (COP)<input required min="0" step="100" type="number" placeholder="12000" value={productForm.price} onChange={e => setProductForm({...productForm,price:e.target.value})}/></label><label>Existencias<input required min="0" step="1" type="number" placeholder="10" value={productForm.stock} onChange={e => setProductForm({...productForm,stock:e.target.value})}/></label></div><label>Categoría<input required minLength={2} placeholder="Ej. Papelería" value={productForm.category} onChange={e => setProductForm({...productForm,category:e.target.value})}/></label><label>URL de imagen (opcional)<input type="url" placeholder="https://ejemplo.com/foto.jpg" value={productForm.imageUrl} onChange={e => setProductForm({...productForm,imageUrl:e.target.value})}/></label>{productError && <div className="form-error"><AlertCircle size={15}/>{productError}</div>}<button className="primary-button form-submit" disabled={productBusy}>{productBusy?'Publicando...':'Publicar producto'} <ArrowRight size={18}/></button></form></section><section className="admin-panel"><div className="panel-title"><div><h2>Pedidos recientes</h2><p>Información en tiempo real del servicio de pedidos.</p></div><button className="icon-button" title="Actualizar pedidos" onClick={loadOrders}><RefreshCw size={20}/></button></div>{orders.length ? <div className="order-list">{orders.slice().reverse().map((o,i) => <div className="order-item" key={getId(o)||i}><div><b>Pedido #{String(getId(o) || i + 1).slice(0,8)}</b><span>{o.items?.length||0} producto(s) · {o.status || 'pending'}</span></div><strong>{fmt(o.total)}</strong></div>)}</div>:<div className="empty-orders"><ClipboardList size={32}/><h3>Sin pedidos todavía</h3><p>Los pedidos realizados desde el carrito aparecerán aquí.</p></div>}<div className="admin-note"><LockKeyhole size={18}/><p>Este panel es únicamente para pruebas. En una tienda real se debe proteger con autenticación y permisos de administrador.</p></div></section></div></main>}
-    {view === 'success' && <main className="success-page page-container"><div className="success-card"><div className="success-symbol"><CheckCircle2 size={48}/></div><div className="eyebrow dark">PEDIDO CREADO</div><h1>¡Tu pedido está registrado!</h1><p>El servicio de pedidos guardó una orden de demostración. No se ha realizado ningún cobro ni se ha reservado inventario.</p><div className="success-details"><span>Identificador</span><b>{String(getId(orderSuccess) || 'Generado por servicio')}</b><span>Estado</span><b>{orderSuccess?.status || 'pending'}</b><span>Total informado</span><b>{fmt(orderSuccess?.total)}</b></div><button className="primary-button" onClick={() => nav('shop')}>Volver a la tienda <ArrowRight size={18}/></button></div></main>}
+    {view === 'recommendations' && <main className="admin-page page-container">
+      <div className="admin-intro"><div><div className="eyebrow dark"><span className="line"/> SEIS MICROSERVICIOS</div>
+        <h1>Recomendaciones<span className="accent-dot">.</span></h1>
+        <p>Selecciona una categoría favorita. Se guarda en la base independiente del servicio de recomendaciones.</p></div></div>
+      {!user ? <div className="empty-products"><h3>Inicia sesión para guardar tus preferencias</h3><button className="primary-button" onClick={() => setAuthOpen(true)}>Iniciar sesión</button></div> : <>
+      <div className="catalog-controls"><select aria-label="Categoria favorita" value={favoriteCategory} onChange={e => setFavoriteCategory(e.target.value)}>
+        <option value="">Elige una categoría</option>{categories.filter(x => x !== 'Todos').map(x => <option key={x} value={x}>{x}</option>)}</select>
+        <button className="primary-button" onClick={savePreference}>Guardar preferencia</button>
+        <button className="refresh-button" onClick={loadRecommendations}><RefreshCw size={16}/> Actualizar</button></div>
+      {recommendError && <div className="form-error">{recommendError}</div>}
+      {recommended && <><p>{recommended.reason}</p><div className="product-grid">{(recommended.products || []).map((p,i) => <article className="product-card" key={getId(p) || i}>
+        <div className="product-image-wrap"><ProductArt product={p} index={i}/></div>
+        <div className="product-info"><div className="product-cat">{p.category}</div><h3>{p.name}</h3><p>{fmt(p.price)}</p>
+        <button className="primary-button" onClick={() => addToCart(p)}>Añadir al carrito</button></div></article>)}</div></>}
+      </>}
+    </main>}
+    {view === 'admin' && <main className="admin-page page-container"><div className="admin-intro"><div><div className="eyebrow dark"><span className="line"/> PANEL DE DEMOSTRACIÓN</div><h1>Administración<span className="accent-dot">.</span></h1><p>Registra productos de prueba y consulta pedidos de los microservicios.</p></div><span className="demo-pill"><AlertCircle size={16}/> Sin autenticación de administradores</span></div><div className="stat-grid"><div className="stat"><Package size={24}/><div><b>{products.length}</b><span>Productos en catálogo</span></div></div><div className="stat"><ClipboardList size={24}/><div><b>{orders.length}</b><span>Pedidos registrados</span></div></div><div className="stat"><Store size={24}/><div><b>6</b><span>Microservicios backend</span></div></div></div><div className="admin-grid"><section className="admin-panel"><div className="panel-title"><div><h2>Nuevo producto</h2><p>Se almacenará en el microservicio de catálogo.</p></div><Plus size={23}/></div><form className="form" onSubmit={submitProduct}><label>Nombre del producto<input required minLength={2} placeholder="Ej. Cuaderno universitario" value={productForm.name} onChange={e => setProductForm({...productForm,name:e.target.value})}/></label><label>Descripción<textarea required rows="3" placeholder="Detalles del producto..." value={productForm.description} onChange={e => setProductForm({...productForm,description:e.target.value})}/></label><div className="form-row"><label>Precio (COP)<input required min="0" step="100" type="number" placeholder="12000" value={productForm.price} onChange={e => setProductForm({...productForm,price:e.target.value})}/></label><label>Existencias<input required min="0" step="1" type="number" placeholder="10" value={productForm.stock} onChange={e => setProductForm({...productForm,stock:e.target.value})}/></label></div><label>Categoría<input required minLength={2} placeholder="Ej. Papelería" value={productForm.category} onChange={e => setProductForm({...productForm,category:e.target.value})}/></label><label>URL de imagen (opcional)<input type="url" placeholder="https://ejemplo.com/foto.jpg" value={productForm.imageUrl} onChange={e => setProductForm({...productForm,imageUrl:e.target.value})}/></label>{productError && <div className="form-error"><AlertCircle size={15}/>{productError}</div>}<button className="primary-button form-submit" disabled={productBusy}>{productBusy?'Publicando...':'Publicar producto'} <ArrowRight size={18}/></button></form></section><section className="admin-panel"><div className="panel-title"><div><h2>Pedidos recientes</h2><p>Información en tiempo real del servicio de pedidos.</p></div><button className="icon-button" title="Actualizar pedidos" onClick={loadOrders}><RefreshCw size={20}/></button></div>{orders.length ? <div className="order-list">{orders.slice().reverse().map((o,i) => <div className="order-item" key={getId(o)||i}><div><b>Pedido #{String(getId(o) || i + 1).slice(0,8)}</b><span>{o.items?.length||0} producto(s) · {o.status || 'pending'}</span></div><strong>{fmt(o.total)}</strong></div>)}</div>:<div className="empty-orders"><ClipboardList size={32}/><h3>Sin pedidos todavía</h3><p>Los pedidos realizados desde el carrito aparecerán aquí.</p></div>}<div className="admin-note"><LockKeyhole size={18}/><p>Este panel es únicamente para pruebas. En una tienda real se debe proteger con autenticación y permisos de administrador.</p></div></section></div></main>}
+    {view === 'success' && <main className="success-page page-container"><div className="success-card"><div className="success-symbol"><CheckCircle2 size={48}/></div><div className="eyebrow dark">PEDIDO CREADO</div><h1>¡Tu pedido está registrado!</h1><p>El servicio de pedidos guardó una orden de demostración. No se ha realizado ningún cobro ni se ha reservado inventario.</p><div className="success-details"><span>Identificador</span><b>{String(getId(orderSuccess) || 'Generado por servicio')}</b><span>Estado</span><b>{orderSuccess?.status || 'pending'}</b><span>Total informado</span><b>{fmt(orderSuccess?.total)}</b></div><div className="payment-demo"><p>Pago académico de demostración: no se solicita tarjeta ni se realiza un cobro.</p>
+    {paymentResult ? <strong>Pago simulado: {paymentResult.status} · {fmt(paymentResult.amount)}</strong> :
+      <button className="secondary-button" disabled={paymentBusy} onClick={simulatePayment}>{paymentBusy ? 'Registrando...' : 'Simular pago de este pedido'}</button>}</div>
+    <button className="primary-button" onClick={() => nav('shop')}>Volver a la tienda <ArrowRight size={18}/></button></div></main>}
     <footer className="footer"><div className="page-container footer-inner"><div className="footer-brand"><span className="brand-mark"><ShoppingBag size={20}/></span><span>univalleshop</span></div><span>Proyecto académico · Universidad del Valle</span><span>React · NestJS · MongoDB · Docker</span></div></footer>
     {toast && <div className="toast"><CheckCircle2 size={17}/>{toast}</div>}
     {cartOpen && <div className="overlay" onMouseDown={e => { if(e.target === e.currentTarget) setCartOpen(false); }}><aside className="drawer" role="dialog" aria-label="Carrito"><div className="drawer-head"><div><h2>Tu carrito</h2><p>{count} artículos seleccionados</p></div><button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Cerrar"><X/></button></div><div className="drawer-body">{cart.length?cart.map((p,i)=><div className="cart-item" key={getId(p)}><div className="cart-thumb"><ProductArt product={p} index={i}/></div><div className="cart-info"><strong>{p.name}</strong><span>{fmt(p.price)}</span><div className="qty"><button onClick={() => changeQty(getId(p),-1)} aria-label="Reducir"><Minus size={14}/></button><b>{p.quantity}</b><button onClick={() => changeQty(getId(p),1)} aria-label="Aumentar"><Plus size={14}/></button></div></div><b>{fmt(p.quantity*p.price)}</b></div>):<div className="empty-cart"><ShoppingCart size={38}/><h3>Tu carrito está vacío</h3><p>Explora los productos y añade lo que te guste.</p><button className="secondary-button" onClick={() => setCartOpen(false)}>Seguir explorando</button></div>}</div>{cart.length>0 && <div className="drawer-bottom"><div className="subtotal"><span>Total</span><b>{fmt(total)}</b></div><p>Pedido de prueba: no hay pagos ni entrega real.</p>{orderError && <div className="form-error">{orderError}</div>}<button className="primary-button checkout" disabled={orderBusy} onClick={checkout}>{orderBusy?'Registrando pedido...':user?'Crear pedido de prueba':'Registrarme para continuar'} <ArrowRight size={17}/></button></div>}</aside></div>}

@@ -8,14 +8,16 @@ import { UserMongoRepositoryAdapter } from './infrastructure/adapter/user-mongo-
 import { UserDocument, UserSchema } from './infrastructure/schemas/user.schema.js';
 
 @Module({
-  imports: [
-    MongooseModule.forFeature([{ name: UserDocument.name, schema: UserSchema }]),
-  ],
+  imports: [MongooseModule.forFeature([{ name: UserDocument.name, schema: UserSchema }])],
   controllers: [UserController],
   providers: [
-    CreateUserUseCase,
-    LoginUserUseCase,
     { provide: UserRepository, useClass: UserMongoRepositoryAdapter },
+    { provide: CreateUserUseCase,
+      useFactory: (repository: UserRepository) => new CreateUserUseCase(repository),
+      inject: [UserRepository] },
+    { provide: LoginUserUseCase,
+      useFactory: (repository: UserRepository) => new LoginUserUseCase(repository),
+      inject: [UserRepository] },
   ],
 })
 export class UserModule {}
