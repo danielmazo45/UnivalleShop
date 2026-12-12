@@ -25,6 +25,21 @@ export class MongoProductRepository implements ProductRepositoryPort {
     const docs = await this.productModel.find().exec();
     return docs.map(doc => this.toDomain(doc));
   }
+  async update(product: Product): Promise<Product | null> {
+    const doc = await this.productModel.findByIdAndUpdate(
+      product.id,
+      { $set: {
+        name: product.name, description: product.description, price: product.price,
+        category: product.category, stock: product.stock, imageUrl: product.imageUrl,
+      } },
+      { new: true, runValidators: true },
+    ).exec();
+    return doc ? this.toDomain(doc) : null;
+  }
+  async delete(id: string): Promise<boolean> {
+    const result = await this.productModel.deleteOne({ _id: id }).exec();
+    return result.deletedCount === 1;
+  }
   private toDomain(doc: ProductDocument): Product {
     return new Product(doc._id, doc.name, doc.description, doc.price,
       doc.category, doc.stock, doc.imageUrl, doc.createdAt);
