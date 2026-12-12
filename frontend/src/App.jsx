@@ -52,6 +52,8 @@ function App() {
   const [regError, setRegError] = useState('');
   const [productForm, setProductForm] = useState({ name: '', description: '', price: '', category: '', stock: '', imageUrl: '' });
   const [productBusy, setProductBusy] = useState(false);
+  const [editingProductId, setEditingProductId] = useState(null);
+  const [deletingProductId, setDeletingProductId] = useState(null);
   const [productError, setProductError] = useState('');
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderError, setOrderError] = useState('');
@@ -158,14 +160,48 @@ function App() {
     } catch (e) { setLoginError(e.message); }
     finally { setLoginBusy(false); }
   };
+  const cancelEditProduct = () => {
+    setEditingProductId(null);
+    setProductError('');
+    setProductForm({ name: '', description: '', price: '', category: '', stock: '', imageUrl: '' });
+  };
+  const editProduct = product => {
+    setEditingProductId(getId(product));
+    setProductError('');
+    setProductForm({
+      name: product.name || '', description: product.description || '',
+      price: String(product.price ?? ''), category: product.category || '',
+      stock: String(product.stock ?? ''), imageUrl: product.imageUrl || '',
+    });
+    document.getElementById('product-editor')?.scrollIntoView({ behavior: 'smooth' });
+  };
+  const deleteProduct = async product => {
+    if (!window.confirm('¿Eliminar "' + product.name + '" del catálogo? Esta acción no se puede deshacer.')) return;
+    const id = getId(product);
+    if (!id) return;
+    setDeletingProductId(id);
+    try {
+      await api('/products/' + encodeURIComponent(id), { method: 'DELETE' });
+      setCart(prev => prev.filter(p => getId(p) !== id));
+      if (editingProductId === id) cancelEditProduct();
+      await loadProducts();
+      notify('Producto eliminado del catálogo');
+    } catch (err) { notify('No se pudo eliminar: ' + err.message); }
+    finally { setDeletingProductId(null); }
+  };
   const submitProduct = async e => {
     e.preventDefault(); setProductBusy(true); setProductError('');
     try {
       const data = { ...productForm, price: Number(productForm.price), stock: Number(productForm.stock) };
       if (!data.imageUrl?.trim()) delete data.imageUrl;
-      await api('/products', { method: 'POST', body: JSON.stringify(data) });
-      setProductForm({ name: '', description: '', price: '', category: '', stock: '', imageUrl: '' });
-      await loadProducts(); notify('Producto publicado en el catálogo');
+      await api(editingProductId ? '/products/' + encodeURIComponent(editingProductId) : '/products', {
+        method: editingProductId ? 'PUT' : 'POST',
+        body: JSON.stringify(data),
+      });
+      const wasEditing = Boolean(editingProductId);
+      cancelEditProduct();
+      await loadProducts();
+      notify(wasEditing ? 'Producto actualizado' : 'Producto publicado en el catálogo');
     } catch (e) { setProductError(e.message); }
     finally { setProductBusy(false); }
   };
@@ -216,7 +252,18 @@ function App() {
         <button className="primary-button" onClick={() => addToCart(p)}>Añadir al carrito</button></div></article>)}</div></>}
       </>}
     </main>}
-    {view === 'admin' && <main className="admin-page page-container"><div className="admin-intro"><div><div className="eyebrow dark"><span className="line"/> PANEL DE DEMOSTRACIÓN</div><h1>Administración<span className="accent-dot">.</span></h1><p>Registra productos de prueba y consulta pedidos de los microservicios.</p></div><span className="demo-pill"><AlertCircle size={16}/> Sin autenticación de administradores</span></div><div className="stat-grid"><div className="stat"><Package size={24}/><div><b>{products.length}</b><span>Productos en catálogo</span></div></div><div className="stat"><ClipboardList size={24}/><div><b>{orders.length}</b><span>Pedidos registrados</span></div></div><div className="stat"><Store size={24}/><div><b>6</b><span>Microservicios backend</span></div></div></div><div className="admin-grid"><section className="admin-panel"><div className="panel-title"><div><h2>Nuevo producto</h2><p>Se almacenará en el microservicio de catálogo.</p></div><Plus size={23}/></div><form className="form" onSubmit={submitProduct}><label>Nombre del producto<input required minLength={2} placeholder="Ej. Cuaderno universitario" value={productForm.name} onChange={e => setProductForm({...productForm,name:e.target.value})}/></label><label>Descripción<textarea required rows="3" placeholder="Detalles del producto..." value={productForm.description} onChange={e => setProductForm({...productForm,description:e.target.value})}/></label><div className="form-row"><label>Precio (COP)<input required min="0" step="100" type="number" placeholder="12000" value={productForm.price} onChange={e => setProductForm({...productForm,price:e.target.value})}/></label><label>Existencias<input required min="0" step="1" type="number" placeholder="10" value={productForm.stock} onChange={e => setProductForm({...productForm,stock:e.target.value})}/></label></div><label>Categoría<input required minLength={2} placeholder="Ej. Papelería" value={productForm.category} onChange={e => setProductForm({...productForm,category:e.target.value})}/></label><label>URL de imagen (opcional)<input type="url" placeholder="https://ejemplo.com/foto.jpg" value={productForm.imageUrl} onChange={e => setProductForm({...productForm,imageUrl:e.target.value})}/></label>{productError && <div className="form-error"><AlertCircle size={15}/>{productError}</div>}<button className="primary-button form-submit" disabled={productBusy}>{productBusy?'Publicando...':'Publicar producto'} <ArrowRight size={18}/></button></form></section><section className="admin-panel"><div className="panel-title"><div><h2>Pedidos recientes</h2><p>Información en tiempo real del servicio de pedidos.</p></div><button className="icon-button" title="Actualizar pedidos" onClick={loadOrders}><RefreshCw size={20}/></button></div>{orders.length ? <div className="order-list">{orders.slice().reverse().map((o,i) => <div className="order-item" key={getId(o)||i}><div><b>Pedido #{String(getId(o) || i + 1).slice(0,8)}</b><span>{o.items?.length||0} producto(s) · {o.status || 'pending'}</span></div><strong>{fmt(o.total)}</strong></div>)}</div>:<div className="empty-orders"><ClipboardList size={32}/><h3>Sin pedidos todavía</h3><p>Los pedidos realizados desde el carrito aparecerán aquí.</p></div>}<div className="admin-note"><LockKeyhole size={18}/><p>Este panel es únicamente para pruebas. En una tienda real se debe proteger con autenticación y permisos de administrador.</p></div></section></div></main>}
+    {view === 'admin' && <main className="admin-page page-container"><div className="admin-intro"><div><div className="eyebrow dark"><span className="line"/> PANEL DE DEMOSTRACIÓN</div><h1>Administración<span className="accent-dot">.</span></h1><p>Registra productos de prueba y consulta pedidos de los microservicios.</p></div><span className="demo-pill"><AlertCircle size={16}/> Sin autenticación de administradores</span></div><div className="stat-grid"><div className="stat"><Package size={24}/><div><b>{products.length}</b><span>Productos en catálogo</span></div></div><div className="stat"><ClipboardList size={24}/><div><b>{orders.length}</b><span>Pedidos registrados</span></div></div><div className="stat"><Store size={24}/><div><b>6</b><span>Microservicios backend</span></div></div></div><div className="admin-grid"><section className="admin-panel" id="product-editor"><div className="panel-title"><div><h2>{editingProductId ? 'Editar producto' : 'Nuevo producto'}</h2><p>{editingProductId ? 'Actualiza los datos del producto en catálogo.' : 'Se almacenará en el microservicio de catálogo.'}</p></div><Plus size={23}/></div><form className="form" onSubmit={submitProduct}><label>Nombre del producto<input required minLength={2} placeholder="Ej. Cuaderno universitario" value={productForm.name} onChange={e => setProductForm({...productForm,name:e.target.value})}/></label><label>Descripción<textarea required rows="3" placeholder="Detalles del producto..." value={productForm.description} onChange={e => setProductForm({...productForm,description:e.target.value})}/></label><div className="form-row"><label>Precio (COP)<input required min="0" step="100" type="number" placeholder="12000" value={productForm.price} onChange={e => setProductForm({...productForm,price:e.target.value})}/></label><label>Existencias<input required min="0" step="1" type="number" placeholder="10" value={productForm.stock} onChange={e => setProductForm({...productForm,stock:e.target.value})}/></label></div><label>Categoría<input required minLength={2} placeholder="Ej. Papelería" value={productForm.category} onChange={e => setProductForm({...productForm,category:e.target.value})}/></label><label>URL de imagen (opcional)<input type="url" placeholder="https://ejemplo.com/foto.jpg" value={productForm.imageUrl} onChange={e => setProductForm({...productForm,imageUrl:e.target.value})}/></label>{productError && <div className="form-error"><AlertCircle size={15}/>{productError}</div>}<button className="primary-button form-submit" disabled={productBusy}>{productBusy ? 'Guardando...' : editingProductId ? 'Guardar cambios' : 'Publicar producto'} <ArrowRight size={18}/></button>{editingProductId && <button type="button" className="secondary-button" onClick={cancelEditProduct}>Cancelar edición</button>}</form></section><section className="admin-panel"><div className="panel-title"><div><h2>Pedidos recientes</h2><p>Información en tiempo real del servicio de pedidos.</p></div><button className="icon-button" title="Actualizar pedidos" onClick={loadOrders}><RefreshCw size={20}/></button></div>{orders.length ? <div className="order-list">{orders.slice().reverse().map((o,i) => <div className="order-item" key={getId(o)||i}><div><b>Pedido #{String(getId(o) || i + 1).slice(0,8)}</b><span>{o.items?.length||0} producto(s) · {o.status || 'pending'}</span></div><strong>{fmt(o.total)}</strong></div>)}</div>:<div className="empty-orders"><ClipboardList size={32}/><h3>Sin pedidos todavía</h3><p>Los pedidos realizados desde el carrito aparecerán aquí.</p></div>}<div className="admin-note"><LockKeyhole size={18}/><p>Este panel es únicamente para pruebas. En una tienda real se debe proteger con autenticación y permisos de administrador.</p></div></section></div>
+      <section className="admin-panel product-management"><div className="panel-title"><div><h2>Gestionar productos</h2><p>Editar o eliminar los artículos existentes del catálogo.</p></div><button className="refresh-button" onClick={loadProducts}><RefreshCw size={16}/> Actualizar</button></div>
+        <p className="management-warning">Demo académica: este panel no verifica quién publicó cada producto. No lo uses como control de permisos de vendedores.</p>
+        {products.length ? <div className="management-list">{products.map(p => <div key={getId(p)} className="management-item">
+          <div><strong>{p.name}</strong><span>{fmt(p.price)} · {p.stock} unidades · {p.category}</span></div>
+          <div className="management-actions">
+            <button className="secondary-button" onClick={() => editProduct(p)}>Editar</button>
+            <button className="secondary-button danger-action" disabled={deletingProductId === getId(p)} onClick={() => deleteProduct(p)}>{deletingProductId === getId(p) ? 'Eliminando...' : 'Eliminar'}</button>
+          </div>
+        </div>)}</div> : <p>Aún no hay productos registrados.</p>}
+      </section>
+    </main>}
     {view === 'success' && <main className="success-page page-container"><div className="success-card"><div className="success-symbol"><CheckCircle2 size={48}/></div><div className="eyebrow dark">PEDIDO CREADO</div><h1>¡Tu pedido está registrado!</h1><p>El servicio de pedidos guardó una orden de demostración. No se ha realizado ningún cobro ni se ha reservado inventario.</p><div className="success-details"><span>Identificador</span><b>{String(getId(orderSuccess) || 'Generado por servicio')}</b><span>Estado</span><b>{orderSuccess?.status || 'pending'}</b><span>Total informado</span><b>{fmt(orderSuccess?.total)}</b></div><div className="payment-demo"><p>Pago académico de demostración: no se solicita tarjeta ni se realiza un cobro.</p>
     {paymentResult ? <strong>Pago simulado: {paymentResult.status} · {fmt(paymentResult.amount)}</strong> :
       <button className="secondary-button" disabled={paymentBusy} onClick={simulatePayment}>{paymentBusy ? 'Registrando...' : 'Simular pago de este pedido'}</button>}</div>
